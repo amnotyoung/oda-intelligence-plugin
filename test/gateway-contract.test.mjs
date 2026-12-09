@@ -326,6 +326,61 @@ test("the shipped contract covers every tool with smoke arguments", async () => 
   assert.deepEqual(validateSmokeCoverage(contractFile), []);
 });
 
+test("transient smoke errors retry only the affected request and keep its assertions", async () => {
+  const tools = {
+    before: { smoke_arguments: {} },
+    health: {
+      smoke_arguments: { year: 2023 },
+      smoke_output_assertions: [{ path: ["year"], equals: 2023 }],
+    },
+    after: { smoke_arguments: {} },
+  };
+  const success = { structuredContent: { year: 2023 } };
+  const toolError = (text) => ({ isError: true, content: [{ type: "text", text }] });
+  for (const first of [
+    toolError("외부 API가 HTTP 429로 응답했습니다."),
+    toolError("외부 API 응답 시간이 초과됐습니다."),
+    toolError(JSON.stringify({ code: "UPSTREAM_ERROR", message: "HTTP 429" })),
+    Object.assign(new Error("Request timed out"), { code: -32001 }),
+  ]) {
+    const calls = [];
+    const waits = [];
+    const client = { async callTool(request) {
+      calls.push(request);
+      if (calls.length === 2) {
+        if (first instanceof Error) throw first;
+        return first;
+      }
+      return success;
+    } };
+    const results = await smokeTools(client, { tools }, { wait: (ms) => waits.push(ms) });
+    assert.deepEqual(calls.map(({ name }) => name), ["before", "health", "health", "after"]);
+    assert.deepEqual(calls[2], calls[1]);
+    assert.deepEqual(waits, [60_000]);
+    assert.deepEqual(results.map(({ tool }) => tool), ["before", "health", "after"]);
+    assert.deepEqual(results[1].assertions, tools.health.smoke_output_assertions);
+    assert.deepEqual(evaluateSmokeResults(results), []);
+  }
+});
+
+test("persistent timeouts and permanent smoke failures keep the final error", async () => {
+  const tools = { probe: { smoke_arguments: {} } };
+  for (const [message, expectedCalls] of [
+    ["외부 API 응답 시간이 초과됐습니다.", 2],
+    ["PUBLIC_RESPONSE_BLOCKED", 1],
+    ["HTTP 403", 1],
+  ]) {
+    let calls = 0;
+    const client = { async callTool() {
+      calls++;
+      return { isError: true, content: [{ type: "text", text: message }] };
+    } };
+    const result = await smokeTools(client, { tools }, { wait: async () => {} });
+    assert.equal(calls, expectedCalls);
+    assert.deepEqual(evaluateSmokeResults(result), [`probe: returned isError — ${message}`]);
+  }
+});
+
 test("map detail uses the live list ID once and checks the returned ID", async () => {
   const spec = JSON.parse(await readFile(resolve(ROOT, "contracts/gateway-contract.json"), "utf8"));
   const list = spec.tools.oda_map_projects;
