@@ -12,6 +12,7 @@ const expectedPublicFiles = [
   ".claude-plugin/marketplace.json",
   ".github/CODEOWNERS",
   ".github/workflows/ci.yml",
+  ".github/workflows/observe-koica-tools.yml",
   ".github/workflows/update-gateway-contract.yml",
   ".gitignore",
   "LICENSE",
@@ -21,6 +22,7 @@ const expectedPublicFiles = [
   "SECURITY.md",
   "TERMS.md",
   "contracts/gateway-contract.json",
+  "contracts/koica-upstream.json",
   "contracts/observed.lock.json",
   "docs/assets/install-demo.gif",
   "package-lock.json",
@@ -41,8 +43,10 @@ const expectedPublicFiles = [
   "scripts/check-gateway-contract.mjs",
   "scripts/check-plugin-version.mjs",
   "scripts/gateway-fetch.mjs",
+  "scripts/observe-koica-tools.mjs",
   "test/gateway-contract.test.mjs",
   "test/gateway-fetch.test.mjs",
+  "test/koica-upstream.test.mjs",
   "test/plugin-package.test.mjs",
 ];
 
