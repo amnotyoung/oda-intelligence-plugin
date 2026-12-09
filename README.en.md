@@ -178,6 +178,13 @@ For example, call `get_article({"source":"인사규정","article":"제1조"})` f
 
 ## Controlled updates
 
+- The **Observe KOICA regulation tools** workflow checks the deployed regulation server's
+  `tools/list` at minute 17 of every hour and on manual dispatch. When tool names,
+  descriptions or schemas differ from `contracts/koica-upstream.json`, it opens or updates
+  one review PR with the diff. Review the gateway adapter, approved contract and regulation
+  skill before accepting the new baseline. Changes confined to tool responses require
+  separate verification through the gateway.
+
 - Data and compatible server behavior change at the remote services without a
   plugin update.
 - The versioned `v2` endpoint fixes the approved tool surface. Tool names,

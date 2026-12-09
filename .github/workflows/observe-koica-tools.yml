@@ -1,0 +1,47 @@
+name: Observe KOICA regulation tools
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: observe-koica-tools
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  observe:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Read the deployed KOICA tools/list
+        run: node scripts/observe-koica-tools.mjs
+      - name: Check the public package before proposing a change
+        run: npm test
+      - name: Open or refresh the upstream review
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: automation/koica-upstream-tools
+          delete-branch: true
+          add-paths: contracts/koica-upstream.json
+          commit-message: Record deployed KOICA regulation tool changes
+          title: "KOICA 규정 MCP 도구 변경 검토"
+          body: |
+            배포된 KOICA 규정 서버의 도구 정의가 바뀌었습니다. 변경된 도구명·설명·입출력 스키마는 이 PR의 파일 차이에서 확인하세요.
+
+            1. 변경된 도구의 호출 인자와 반환값을 ODA 게이트웨이의 규정 도구와 대조합니다. 게이트웨이 전용 페이지네이션 등은 유지합니다.
+            2. 영향이 있으면 게이트웨이에 반영한 뒤, 별도 변경에서 플러그인의 승인 계약과 규정 조사 스킬의 호출 예시를 갱신합니다. 게이트웨이 계약 검사와 해당 도구의 실제 호출을 확인합니다.
+            3. 검토를 마치면 이 PR을 병합해 다음 비교의 기준을 갱신합니다. 이 자동화 브랜치는 최신 관측값으로 갱신됩니다.

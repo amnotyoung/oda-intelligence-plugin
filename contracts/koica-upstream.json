@@ -1,0 +1,378 @@
+{
+  "endpoint": "https://koica-reg-mcp.fly.dev/mcp",
+  "tools": {
+    "compliance_radar": {
+      "description": "규정 정비 레이더 — 시행세칙·지침이 모(母)규정 개정에 뒤처졌는지 점검.\n\n        \"모규정이 개정됐는데 시행세칙/지침은 아직 옛날 그대로 아닌가?\"를 자동 탐지.\n        각 하위 규정의 모규정을 이름 규칙/제1조 인용으로 찾아 개정일을 대조하고,\n        모규정이 더 최근이면 정비 검토 대상(review_needed)으로 플래그합니다.\n        \"규정 정비할 것 있나\", \"개정 뒤처진 세칙 찾아줘\" 등으로 요청 시 사용.\n\n        Args:\n            source: 특정 규정만 점검(부분일치). 생략 시 전체 정비 필요 목록.\n\n        Returns:\n            [{source, type, revision, parent, parent_revision, status, note}, …]\n            status: review_needed(모규정이 더 최근) / ok / unknown\n        ",
+      "inputSchema": {
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "title": "compliance_radarArguments",
+        "type": "object"
+      },
+      "name": "compliance_radar",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "compliance_radarOutput",
+        "type": "object"
+      }
+    },
+    "find_references": {
+      "description": "대상 조문의 정방향·역방향 인용 관계 그래프.\n\n        - outgoing: 이 조문이 인용한 다른 조문 (cross_regulation / same_regulation / external)\n        - incoming: 다른 조문이 이 조문을 인용한 곳\n\n        KOICA 규정은 모법↔시행세칙↔지침이 촘촘히 얽혀 있어, 조문 하나를\n        참조한 다음 어디로 가야 하는지 자동으로 알려줍니다.\n\n        Args:\n            source: 규정명 부분일치 (예: \"직제규정\")\n            article: 조문 번호 (예: \"제9조\", \"15의2\")\n            limit: 각 방향 최대 결과 수 (기본 20)\n            include_mermaid: True면 반환값에 \"mermaid\"(flowchart 코드) 포함.\n                claude.ai 등에서 인용망을 바로 시각화할 때 사용.\n\n        Returns:\n            status가 ok / not_found / invalid_article 중 하나. 조문을 찾지 못해도\n            오류가 아니라 빈 그래프(outgoing·incoming 0건)로 반환합니다.\n        ",
+      "inputSchema": {
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "string"
+          },
+          "include_mermaid": {
+            "default": false,
+            "title": "Include Mermaid",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "article"
+        ],
+        "title": "find_referencesArguments",
+        "type": "object"
+      },
+      "name": "find_references"
+    },
+    "get_article": {
+      "description": "규정명·조문 번호로 조문 본문 전체 조회.\n\n        Args:\n            source: 규정명 부분일치 (예: \"인사규정\", \"국별협력사업\")\n            article: 조문 번호 (예: \"제11조\", \"11\", \"15의2\", \"제15조의2\")\n\n        Returns:\n            매칭 조문 배열. body 필드에 전체 본문 포함. 0건이면 빈 배열.\n        ",
+      "inputSchema": {
+        "properties": {
+          "article": {
+            "title": "Article",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "article"
+        ],
+        "title": "get_articleArguments",
+        "type": "object"
+      },
+      "name": "get_article",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "get_articleOutput",
+        "type": "object"
+      }
+    },
+    "get_attachment": {
+      "description": "별표·별지 본문 전체 조회.\n\n        Args:\n            source: 규정명 부분일치 (예: \"민관협력사업\")\n            label: 별표·별지 라벨. \"[별표 1]\", \"별표 1\", \"1\" 등 자유 형식.\n                공백·괄호 무시하고 정규화 매칭됨.\n        ",
+      "inputSchema": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "label"
+        ],
+        "title": "get_attachmentArguments",
+        "type": "object"
+      },
+      "name": "get_attachment",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "get_attachmentOutput",
+        "type": "object"
+      }
+    },
+    "list_attachments": {
+      "description": "규정의 별표·별지 목록 (행정처분 기준표, 서식 등).\n\n        별표·별지는 본문 조문과 분리되어 별도 인덱싱됩니다. 기본 검색\n        (search_regulation)은 본문 조문만 대상이며, 별표·별지를 함께 검색하려면\n        search_regulation의 include_attachments=True 옵션을 사용하세요.\n\n        Args:\n            source: 규정명 부분일치 (예: \"감사규정 시행세칙\")\n            category: 규정 유형 필터 (규정/시행세칙/지침/기준/정관)\n            kind: \"별표\" 또는 \"별지\"로만 필터\n            include_deleted: 본문에 <삭제 …> 메타가 있는 항목 포함 여부 (기본 False)\n        ",
+      "inputSchema": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          },
+          "include_deleted": {
+            "default": false,
+            "title": "Include Deleted",
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "title": "list_attachmentsArguments",
+        "type": "object"
+      },
+      "name": "list_attachments",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_attachmentsOutput",
+        "type": "object"
+      }
+    },
+    "list_sources": {
+      "description": "인덱싱된 KOICA 현행 규정 목록.\n\n        Args:\n            category: 규정 유형만 보기 (규정/시행세칙/지침/기준/정관, 선택)\n\n        Returns:\n            [{\"source\": \"인사규정\", \"category\": \"규정\", \"revision\": \"2026.06.12 개정\",\n              \"article_count\": 73}, …]\n        ",
+      "inputSchema": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          }
+        },
+        "title": "list_sourcesArguments",
+        "type": "object"
+      },
+      "name": "list_sources",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_sourcesOutput",
+        "type": "object"
+      }
+    },
+    "search_regulation": {
+      "description": "KOICA 현행 규정을 조문 단위로 검색 — KOICA 사내 규정 질문의 첫 진입점.\n\n        인사·복무·보수·승진·평정·징계·채용·직제·회계·계약·조달·감사·복리후생 및\n        무상원조·국별협력·민관협력·글로벌연수 등 사업 규정 전반을 다룬다.\n        예: \"승진 가점\", \"육아휴직\", \"출장 여비 기준\", \"인사위원회 구성\", \"징계 절차\".\n\n        Args:\n            query: 자연어 검색어 (예: \"인사위원회 구성\")\n            category: 규정 유형 필터 (규정/시행세칙/지침/기준/정관). 대부분은\n                source(규정명)나 전문검색이 더 유용하며, 유형으로 좁힐 때만 사용.\n            source: 규정명 부분일치 (예: \"인사규정\") — 가장 자주 쓰는 필터\n            limit: 반환 결과 수 (기본 10)\n            fuzzy: 음절 bi-gram 부분 매칭 활성화 (기본 False). 정확 매칭이\n                없을 때 토큰을 2-gram으로 쪼개 부분 매칭 점수를 부여한다.\n                \"사례비\"로 검색해 \"사례금\"이 본문에 있는 경우를 잡을 때 유용.\n            include_attachments: 별표·별지도 검색 대상에 포함 (기본 False).\n                행정처분 기준표·서식 등을 찾을 때만 켜세요. 일반 조문 검색에서는\n                별표·별지가 결과 품질을 떨어뜨릴 수 있어 기본은 OFF.\n            mode: 검색 방식. \"hybrid\"(기본)는 키워드 전문검색과 다국어 의미\n                검색을 결합해 표현이 달라도 관련 조문을 찾는다. \"keyword\"는\n                기존 정확·부분 문자열 검색만, \"semantic\"은 의미 검색만 사용.\n\n        Returns:\n            결과 배열. 항목의 type 필드로 \"article\"/\"attachment\" 구분.\n            article: source/article/article_title/snippet/citation/score\n            attachment: source/kind/label/title/snippet/citation/score\n        ",
+      "inputSchema": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          },
+          "fuzzy": {
+            "default": false,
+            "title": "Fuzzy",
+            "type": "boolean"
+          },
+          "include_attachments": {
+            "default": false,
+            "title": "Include Attachments",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 10,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "hybrid",
+            "enum": [
+              "hybrid",
+              "keyword",
+              "semantic"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "search_regulationArguments",
+        "type": "object"
+      },
+      "name": "search_regulation",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "search_regulationOutput",
+        "type": "object"
+      }
+    },
+    "verify_citation": {
+      "description": "텍스트 안의 모든 '{규정명} 제N조' 인용을 인덱스로 교차검증.\n\n        LLM이 지어낸 가짜 조문(환각)을 잡아낼 때 사용. 각 인용을\n        ok / not_found / unknown_source 셋 중 하나로 분류하고,\n        not_found인 경우 해당 규정의 실제 조문 범위를 함께 안내.\n\n        한 번에 텍스트 20,000자·인용 200건까지 검증한다. 이를 넘으면 앞부분만\n        검증하고 마지막에 status=\"truncated\" 항목으로 미검증 건수를 알리므로,\n        긴 문서는 나눠서 여러 번 호출한다.\n\n        Args:\n            text: 검증할 한국어 텍스트 (여러 인용이 섞여 있어도 됨)\n        ",
+      "inputSchema": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "verify_citationArguments",
+        "type": "object"
+      },
+      "name": "verify_citation",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "verify_citationOutput",
+        "type": "object"
+      }
+    }
+  }
+}
