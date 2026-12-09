@@ -2,10 +2,12 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
 
 import { createGatewayFetch } from "./gateway-fetch.mjs";
 
@@ -440,8 +442,33 @@ export function evaluateSmokeResults(results) {
 }
 
 const SMOKE_CALL_TIMEOUT_MS = 240_000;
+const SMOKE_RETRY_DELAY_MS = 60_000;
 
-export async function smokeTools(client, contract) {
+function isTransientToolError(result) {
+  if (result?.isError !== true) return false;
+  const payload = smokePayload(result);
+  const messages = [describeToolError(result), payload?.code, payload?.message];
+  return messages.some((message) => typeof message === "string" &&
+    /\bHTTP\s+429\b|\btoo many requests\b|\b(?:request|upstream|gateway)[_ ](?:timeout|timed out)\b|응답 시간이 초과/i.test(message));
+}
+
+async function callSmokeTool(client, request, wait) {
+  // Country tools can take minutes on a cold cache.
+  const call = () => client.callTool(request, undefined, { timeout: SMOKE_CALL_TIMEOUT_MS });
+  try {
+    const result = await call();
+    if (!isTransientToolError(result)) return result;
+  } catch (error) {
+    // Gateway HTTP 429s already honor Retry-After in createGatewayFetch.
+    if (error?.code !== ErrorCode.RequestTimeout && error?.name !== "TimeoutError" &&
+        (error?.cause?.code ?? error?.code) !== "ETIMEDOUT") throw error;
+  }
+  console.warn(`${request.name}: retrying once in ${SMOKE_RETRY_DELAY_MS / 1000}s after a rate limit or timeout.`);
+  await wait(SMOKE_RETRY_DELAY_MS);
+  return call();
+}
+
+export async function smokeTools(client, contract, { wait = sleep } = {}) {
   const results = [];
   // Sequential: the public gateway rate-limits per minute, and a burst of
   // parallel calls would report a limit breach as a broken tool.
@@ -470,13 +497,7 @@ export async function smokeTools(client, contract) {
         if (list.as_of) args.as_of = list.as_of;
         assertions.push({ path: ["data", "item", "project_id"], equals: projectId });
       }
-      const result = await client.callTool(
-        { name: toolName, arguments: args },
-        undefined,
-        // The country tools fan out to external APIs and answer in minutes on a
-        // cold cache. The default 60s would report that as a broken tool.
-        { timeout: SMOKE_CALL_TIMEOUT_MS },
-      );
+      const result = await callSmokeTool(client, { name: toolName, arguments: args }, wait);
       results.push({
         tool: toolName,
         result,
